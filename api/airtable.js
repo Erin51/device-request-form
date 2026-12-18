@@ -29,24 +29,30 @@ export default async function handler(req) {
   const airtableBase = `https://api.airtable.com/v0/${BASE_ID}`;
   const headers = { Authorization: `Bearer ${API_KEY}`, 'Content-Type': 'application/json' };
 
+  // Airtable returns at most 100 records per page; follow `offset` until all are read.
+  async function fetchAll(path) {
+    const records = [];
+    let offset;
+    do {
+      const res = await fetch(`${airtableBase}/${path}${offset ? `&offset=${encodeURIComponent(offset)}` : ''}`, { headers });
+      const data = await res.json();
+      if (!res.ok) return data;
+      records.push(...(data.records || []));
+      offset = data.offset;
+    } while (offset);
+    return { records };
+  }
+
   try {
     // ── GET campuses ──
     if (action === 'campuses') {
-      const res = await fetch(
-        `${airtableBase}/tblYsJZuNZSID8FxM?fields[]=Campus+Name&fields[]=Shipping+address&fields[]=School+Phone&sort[0][field]=Campus+Name&sort[0][direction]=asc`,
-        { headers }
-      );
-      const data = await res.json();
+      const data = await fetchAll(`tblYsJZuNZSID8FxM?fields[]=Campus+Name&fields[]=Shipping+address&fields[]=School+Phone&sort[0][field]=Campus+Name&sort[0][direction]=asc`);
       return new Response(JSON.stringify(data), { headers: cors });
     }
 
     // ── GET device models ──
     if (action === 'devices') {
-      const res = await fetch(
-        `${airtableBase}/tblnKmUUhhrMWKlY1?fields[]=Device+Name&fields[]=Notes&fields[]=Active&sort[0][field]=Device+Name&sort[0][direction]=asc`,
-        { headers }
-      );
-      const data = await res.json();
+      const data = await fetchAll(`tblnKmUUhhrMWKlY1?fields[]=Device+Name&fields[]=Notes&fields[]=Active&sort[0][field]=Device+Name&sort[0][direction]=asc`);
       return new Response(JSON.stringify(data), { headers: cors });
     }
 
